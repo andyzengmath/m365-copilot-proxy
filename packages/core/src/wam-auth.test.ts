@@ -97,6 +97,20 @@ describe("WAM authentication", () => {
     expect(mocks.acquireTokenSilent).toHaveBeenCalledWith({ scopes: ["chat"], account });
   });
 
+  it("does not rewrite matching account metadata", async () => {
+    mocks.readFileSync.mockReturnValue(JSON.stringify({
+      clientId: options.clientId, accountId: account.nativeAccountId,
+    }));
+    mocks.writeFileSync.mockImplementation(() => {
+      throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+    });
+
+    await expect(createWamAuth(options).getToken(["chat"], false))
+      .resolves.toBe(token.accessToken);
+    expect(mocks.mkdirSync).not.toHaveBeenCalled();
+    expect(mocks.writeFileSync).not.toHaveBeenCalled();
+  });
+
   it("uses a login hint before a saved account", async () => {
     vi.stubEnv("M365_LOGIN_HINT", "WORK@EXAMPLE.COM");
     mocks.getAllAccounts.mockResolvedValue([other, account]);
